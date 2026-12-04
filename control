@@ -1,0 +1,11 @@
+Package: dev.cloveroffour.tubereplacerplus.addon
+Name: TubeReplacer+ Add-on
+Version: 1.1
+Architecture: iphoneos-arm
+Description: Add-on features for the legacy YouTube app with TubeReplacer.
+Maintainer: joeyjpg
+Author: ChatGPT/Codex
+Section: Tweaks
+Depends: dev.preloading.tubereplacer, mobilesubstrate (>= 0.9.5000), preferenceloader, firmware (>= 5.0), firmware (<< 11.0)
+Homepage: https://github.com/joeyjpg/TubeReplacer-Plus
+Icon: file:///Library/PreferenceBundles/TubeReplacerPlusPrefs.bundle/icon@full.png
