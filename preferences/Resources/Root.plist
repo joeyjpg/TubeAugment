@@ -8,7 +8,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>TubeReplacer+</string>
+			<string>Video Length Filter</string>
 			<key>footerText</key>
 			<string>Set the video lengths to 0 to disable them respectively. If every video would be filtered out, the original page is kept.</string>
 		</dict>
@@ -35,6 +35,38 @@
 			<string>Max length (s)</string>
 			<key>default</key>
 			<string>0</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>DeArrow</string>
+			<key>footerText</key>
+			<string>DeArrow data from SponsorBlock is licensed under CC BY-NC-SA 4.0.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>defaults</key>
+			<string>dev.joeyjpg.tubereplacerplus.preferences</string>
+			<key>key</key>
+			<string>DeArrowReplaceTitles</string>
+			<key>label</key>
+			<string>Replace titles</string>
+			<key>default</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>defaults</key>
+			<string>dev.joeyjpg.tubereplacerplus.preferences</string>
+			<key>key</key>
+			<string>DeArrowReplaceThumbnails</string>
+			<key>label</key>
+			<string>Replace thumbnails</string>
+			<key>default</key>
+			<false/>
 		</dict>
 	</array>
 	<key>title</key>
