@@ -14,6 +14,7 @@ This is an addon for a cydia tweak that fixes the old google youtube app, allowi
 Most, if not all (probably all) code in this repo is entirely written by an LLM. I do not take credit for any of this work. Except for the icon. Made that myself in GIMP.
 The only thing I can really take credit for is the icon (like I said) and just the idea itself. That's it.
 Obviously, due to the nature of the project, it is entirely possible that I don't maintain it. However, "I" am making this because I have a use for this in my day to day life, and if shit starts hitting the fan I'll probably fix it soon enough.
+The actual releases, responses to potential issues, and this readme are all human-made. If you request support, you'll be getting an actual human response rather than some lad copy pasting chatGPT's response.
 
 ## Versions
 Should work on iOS 5-iOS 10 I guess, only tested on 6.1.3. This is made for and tested on only specifically youtube 1.3.0. It might work with other versions too, no guarrantee.
