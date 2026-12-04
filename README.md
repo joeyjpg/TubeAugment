@@ -20,5 +20,4 @@ The actual releases, responses to potential issues, and this readme are all huma
 Should work on iOS 5-iOS 10 I guess, only tested on 6.1.3. This is made for and tested on only specifically youtube 1.3.0. It might work with other versions too, no guarrantee.
 
 ## Contact/Support
-Nah lol
 Just make an issue here if you find a bug or it needs to be synced to upstream or something, but I'll be using this myself so odds are I'll figure it out pretty quick.
