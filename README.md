@@ -1,5 +1,5 @@
 <div align="center">
-<img src="preferences/Resources/icon@full.png" width=20% height=20%>
+<img src="src/preferences/Resources/icon@full.png" width=20% height=20%>
 <h1>TubeAugment</h1>
 
 
