@@ -1,5 +1,5 @@
-.theos/
-obj/
-packages/
-*.deb
-.DS_Store
+src/.theos/
+src/obj/
+src/packages/
+src/*.deb
+*/.DS_Store
