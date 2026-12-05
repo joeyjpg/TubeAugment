@@ -10,7 +10,7 @@
 			<key>label</key>
 			<string>Video Length Filter</string>
 			<key>footerText</key>
-			<string>Set the video lengths to 0 to disable them respectively. If every video would be filtered out, the original page is kept.</string>
+			<string>Set the video lengths to 0 to disable them respectively.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -42,7 +42,7 @@
 			<key>label</key>
 			<string>DeArrow</string>
 			<key>footerText</key>
-			<string>DeArrow data from SponsorBlock is licensed under CC BY-NC-SA 4.0.</string>
+			<string>No DeArrow data from Sponsorblock is actually used. This either works on-device or via youtube's own APIs.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
