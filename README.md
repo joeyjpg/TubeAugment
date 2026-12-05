@@ -1,6 +1,6 @@
 <div align="center">
 <img src="preferences/Resources/icon@full.png" width=20% height=20%>
-<h1>TubeReplacer+</h1>
+<h1>TubeAugment</h1>
 
 
 </div>
@@ -8,7 +8,7 @@
 ###### it's like youtube morphe but old
 
 ## What is this?
-This is an addon for a cydia tweak that fixes the old google youtube app, allowing for luxuries such as logging in. This addon adds features ontop of it, which are mostly comparable to the kind of stuff you find in Youtube Morphe; as of writing this it's just DeArrow integration and app-wide video length filters.
+TubeAugment adds features to the legacy YouTube app when used with the TubeReplacer Cydia tweak, including DeArrow integration and app-wide video length filters.
 
 ## AI Notice
 Most, if not all (probably all) code in this repo is entirely written by an LLM. I do not take credit for any of this work. Except for the icon. Made that myself in GIMP.

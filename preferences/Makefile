@@ -4,11 +4,11 @@ INSTALL_TARGET_PROCESSES = Preferences
 
 include $(THEOS)/makefiles/common.mk
 
-BUNDLE_NAME = TubeReplacerPlusPrefs
-TubeReplacerPlusPrefs_FILES = RootListController.m
-TubeReplacerPlusPrefs_FRAMEWORKS = UIKit
-TubeReplacerPlusPrefs_PRIVATE_FRAMEWORKS = Preferences
-TubeReplacerPlusPrefs_INSTALL_PATH = /Library/PreferenceBundles
-TubeReplacerPlusPrefs_CFLAGS = -fobjc-arc
+BUNDLE_NAME = TubeAugmentPrefs
+TubeAugmentPrefs_FILES = RootListController.m
+TubeAugmentPrefs_FRAMEWORKS = UIKit
+TubeAugmentPrefs_PRIVATE_FRAMEWORKS = Preferences
+TubeAugmentPrefs_INSTALL_PATH = /Library/PreferenceBundles
+TubeAugmentPrefs_CFLAGS = -fobjc-arc
 
 include $(THEOS_MAKE_PATH)/bundle.mk

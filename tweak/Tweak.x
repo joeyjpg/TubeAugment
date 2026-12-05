@@ -3,73 +3,75 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 
-static NSString * const TRPPreferencesPath = @"/var/mobile/Library/Preferences/dev.joeyjpg.tubereplacerplus.preferences.plist";
-static NSString * const TRPSkipPageFilterKey = @"dev.joeyjpg.tubereplacerplus.skipPageFilter";
-static NSString * const TRPCellEntryKey = @"dev.joeyjpg.tubereplacerplus.cellEntry";
-static NSString * const TRPCellGeneratedImageKey = @"dev.joeyjpg.tubereplacerplus.generatedImage";
+static NSString * const TAPreferencesPath = @"/var/mobile/Library/Preferences/dev.cloveroffour.tubeaugment.preferences.plist";
+static NSString * const TALegacyPreferencesPath = @"/var/mobile/Library/Preferences/dev.joeyjpg.tubereplacerplus.preferences.plist";
+static NSString * const TASkipPageFilterKey = @"dev.cloveroffour.tubeaugment.skipPageFilter";
+static NSString * const TACellEntryKey = @"dev.cloveroffour.tubeaugment.cellEntry";
+static NSString * const TACellGeneratedImageKey = @"dev.cloveroffour.tubeaugment.generatedImage";
 
-static NSMutableDictionary *TRPBrandingCache;
-static NSMutableSet *TRPBrandingPending;
-static NSMutableDictionary *TRPVideoCells;
-static NSCache *TRPGeneratedImages;
-static NSMutableDictionary *TRPPendingImageRequests;
-static NSOperationQueue *TRPNetworkQueue;
-static dispatch_queue_t TRPLogQueue;
-static NSString *TRPDeArrowLogPath;
-static IMP TRPOriginalImageRequestWithURL;
-static IMP TRPOriginalImageRequestWithURLs;
+static NSMutableDictionary *TABrandingCache;
+static NSMutableSet *TABrandingPending;
+static NSMutableDictionary *TAVideoCells;
+static NSCache *TAGeneratedImages;
+static NSMutableDictionary *TAPendingImageRequests;
+static NSOperationQueue *TANetworkQueue;
+static dispatch_queue_t TALogQueue;
+static NSString *TADeArrowLogPath;
+static IMP TAOriginalImageRequestWithURL;
+static IMP TAOriginalImageRequestWithURLs;
 
-typedef void (^TRPImageResponseBlock)(id image, BOOL fromCache);
-typedef void (^TRPImageErrorBlock)(NSError *error);
-typedef void (*TRPImageRequestURLFunction)(id, SEL, id, id, id);
-typedef void (*TRPImageRequestURLsFunction)(id, SEL, id, CGSize, id, id);
+typedef void (^TAImageResponseBlock)(id image, BOOL fromCache);
+typedef void (^TAImageErrorBlock)(NSError *error);
+typedef void (*TAImageRequestURLFunction)(id, SEL, id, id, id);
+typedef void (*TAImageRequestURLsFunction)(id, SEL, id, CGSize, id, id);
 
-static void TRPLog(NSString *format, ...) {
+static void TALog(NSString *format, ...) {
     va_list arguments;
     va_start(arguments, format);
     NSString *message = [[[NSString alloc] initWithFormat:format arguments:arguments] autorelease];
     va_end(arguments);
     NSString *line = [NSString stringWithFormat:@"%@ %@\n", [NSDate date], message ?: @"(empty log message)"];
-    dispatch_async(TRPLogQueue, ^{
+    dispatch_async(TALogQueue, ^{
         @autoreleasepool {
             @try {
-            NSString *directory = [TRPDeArrowLogPath stringByDeletingLastPathComponent];
+            NSString *directory = [TADeArrowLogPath stringByDeletingLastPathComponent];
             NSError *directoryError = nil;
             [[NSFileManager defaultManager] createDirectoryAtPath:directory
                                       withIntermediateDirectories:YES
                                                        attributes:nil
                                                             error:&directoryError];
-            if (![[NSFileManager defaultManager] fileExistsAtPath:TRPDeArrowLogPath]) {
-                [[NSFileManager defaultManager] createFileAtPath:TRPDeArrowLogPath contents:nil attributes:nil];
+            if (![[NSFileManager defaultManager] fileExistsAtPath:TADeArrowLogPath]) {
+                [[NSFileManager defaultManager] createFileAtPath:TADeArrowLogPath contents:nil attributes:nil];
             }
-            NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:TRPDeArrowLogPath];
+            NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:TADeArrowLogPath];
             if (handle) {
                 [handle seekToEndOfFile];
                 [handle writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
                 [handle closeFile];
             } else {
-                NSLog(@"[TubeReplacer+ DeArrow] Cannot write log at %@ (directory error: %@)", TRPDeArrowLogPath, directoryError);
+                NSLog(@"[TubeAugment DeArrow] Cannot write log at %@ (directory error: %@)", TADeArrowLogPath, directoryError);
             }
             } @catch (NSException *exception) {
-                NSLog(@"[TubeReplacer+ DeArrow] Log write failed at %@: %@", TRPDeArrowLogPath, exception);
+                NSLog(@"[TubeAugment DeArrow] Log write failed at %@: %@", TADeArrowLogPath, exception);
             }
         }
     });
 }
 
-static NSDictionary *TRPPreferences(void) {
-    return [NSDictionary dictionaryWithContentsOfFile:TRPPreferencesPath];
+static NSDictionary *TAPreferences(void) {
+    NSDictionary *preferences = [NSDictionary dictionaryWithContentsOfFile:TAPreferencesPath];
+    return preferences ?: [NSDictionary dictionaryWithContentsOfFile:TALegacyPreferencesPath];
 }
 
-static BOOL TRPDeArrowTitlesEnabled(void) {
-    return [[TRPPreferences() objectForKey:@"DeArrowReplaceTitles"] boolValue];
+static BOOL TADeArrowTitlesEnabled(void) {
+    return [[TAPreferences() objectForKey:@"DeArrowReplaceTitles"] boolValue];
 }
 
-static BOOL TRPDeArrowThumbnailsEnabled(void) {
-    return [[TRPPreferences() objectForKey:@"DeArrowReplaceThumbnails"] boolValue];
+static BOOL TADeArrowThumbnailsEnabled(void) {
+    return [[TAPreferences() objectForKey:@"DeArrowReplaceThumbnails"] boolValue];
 }
 
-static id TRPVideoForEntry(id entry) {
+static id TAVideoForEntry(id entry) {
     if ([entry respondsToSelector:@selector(duration)] && [entry respondsToSelector:@selector(ID)]) return entry;
     if ([entry respondsToSelector:@selector(video)]) {
         return ((id (*)(id, SEL))[entry methodForSelector:@selector(video)])(entry, @selector(video));
@@ -77,13 +79,13 @@ static id TRPVideoForEntry(id entry) {
     return nil;
 }
 
-static NSString *TRPVideoID(id video) {
+static NSString *TAVideoID(id video) {
     if (![video respondsToSelector:@selector(ID)]) return nil;
     id videoID = ((id (*)(id, SEL))[video methodForSelector:@selector(ID)])(video, @selector(ID));
     return [videoID isKindOfClass:[NSString class]] ? videoID : nil;
 }
 
-static BOOL TRPIsEmojiCodepoint(unsigned int codepoint) {
+static BOOL TAIsEmojiCodepoint(unsigned int codepoint) {
     return (codepoint >= 0x1F000 && codepoint <= 0x1FAFF) ||
            (codepoint >= 0x2600 && codepoint <= 0x27BF) ||
            (codepoint >= 0x2300 && codepoint <= 0x23FF) ||
@@ -92,7 +94,7 @@ static BOOL TRPIsEmojiCodepoint(unsigned int codepoint) {
            codepoint == 0x200D || codepoint == 0x20E3;
 }
 
-static NSString *TRPRemoveEmoji(NSString *string) {
+static NSString *TARemoveEmoji(NSString *string) {
     NSMutableString *result = [NSMutableString string];
     NSUInteger index = 0;
     while (index < [string length]) {
@@ -106,7 +108,7 @@ static NSString *TRPRemoveEmoji(NSString *string) {
                 unitCount = 2;
             }
         }
-        if (!TRPIsEmojiCodepoint(codepoint)) {
+        if (!TAIsEmojiCodepoint(codepoint)) {
             [result appendString:[string substringWithRange:NSMakeRange(index, unitCount)]];
         }
         index += unitCount;
@@ -115,9 +117,9 @@ static NSString *TRPRemoveEmoji(NSString *string) {
     return [cleaned stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
-static NSString *TRPFormatTitle(NSString *title) {
+static NSString *TAFormatTitle(NSString *title) {
     if (![title isKindOfClass:[NSString class]] || [title length] == 0) return title;
-    NSString *formatted = [TRPRemoveEmoji(title) stringByReplacingOccurrencesOfString:@"!" withString:@""];
+    NSString *formatted = [TARemoveEmoji(title) stringByReplacingOccurrencesOfString:@"!" withString:@""];
     while ([formatted rangeOfString:@"  "].location != NSNotFound) {
         formatted = [formatted stringByReplacingOccurrencesOfString:@"  " withString:@" "];
     }
@@ -136,9 +138,9 @@ static NSString *TRPFormatTitle(NSString *title) {
     return hasNonLatinLetter ? formatted : [formatted capitalizedString];
 }
 
-static NSDictionary *TRPBrandingForVideoID(NSString *videoID);
+static NSDictionary *TABrandingForVideoID(NSString *videoID);
 
-static NSString *TRPVideoIDFromThumbnailURL(id value) {
+static NSString *TAVideoIDFromThumbnailURL(id value) {
     NSURL *url = [value isKindOfClass:[NSURL class]] ? value :
                  ([value isKindOfClass:[NSString class]] ? [NSURL URLWithString:value] : nil);
     NSString *host = [[url host] lowercaseString];
@@ -149,37 +151,37 @@ static NSString *TRPVideoIDFromThumbnailURL(id value) {
     return [videoID length] == 11 ? videoID : nil;
 }
 
-static NSDictionary *TRPBrandingForVideoID(NSString *videoID) {
-    @synchronized (TRPBrandingCache) {
-        return [TRPBrandingCache objectForKey:videoID];
+static NSDictionary *TABrandingForVideoID(NSString *videoID) {
+    @synchronized (TABrandingCache) {
+        return [TABrandingCache objectForKey:videoID];
     }
 }
 
-static void TRPSetThumbnailPending(NSString *videoID, BOOL pending) {
-    @synchronized (TRPBrandingCache) {
-        NSMutableDictionary *branding = [NSMutableDictionary dictionaryWithDictionary:[TRPBrandingCache objectForKey:videoID] ?: [NSDictionary dictionary]];
+static void TASetThumbnailPending(NSString *videoID, BOOL pending) {
+    @synchronized (TABrandingCache) {
+        NSMutableDictionary *branding = [NSMutableDictionary dictionaryWithDictionary:[TABrandingCache objectForKey:videoID] ?: [NSDictionary dictionary]];
         if (pending) [branding setObject:@YES forKey:@"thumbnailPending"];
         else [branding removeObjectForKey:@"thumbnailPending"];
-        [TRPBrandingCache setObject:branding forKey:videoID];
+        [TABrandingCache setObject:branding forKey:videoID];
     }
 }
 
-static id TRPThumbnailImageViewForCell(id cell) {
+static id TAThumbnailImageViewForCell(id cell) {
     Ivar imageViewIvar = class_getInstanceVariable([cell class], "thumbnailView_");
     return imageViewIvar ? object_getIvar(cell, imageViewIvar) : nil;
 }
 
-static void TRPApplyImageToCell(id cell, NSString *videoID, UIImage *replacementImage) {
-    id thumbnailImageView = TRPThumbnailImageViewForCell(cell);
+static void TAApplyImageToCell(id cell, NSString *videoID, UIImage *replacementImage) {
+    id thumbnailImageView = TAThumbnailImageViewForCell(cell);
     UIImage *newImage = [UIImage imageWithCGImage:[replacementImage CGImage]
                                            scale:[replacementImage scale]
                                      orientation:[replacementImage imageOrientation]];
-    objc_setAssociatedObject(cell, &TRPCellGeneratedImageKey, newImage, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(cell, &TACellGeneratedImageKey, newImage, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if ([thumbnailImageView respondsToSelector:@selector(setImage:animated:)]) {
-        TRPLog(@"Removing old UIImage and assigning a newly created UIImage videoID=%@ cellClass=%@ imageViewClass=%@", videoID, NSStringFromClass([cell class]), NSStringFromClass([thumbnailImageView class]));
+        TALog(@"Removing old UIImage and assigning a newly created UIImage videoID=%@ cellClass=%@ imageViewClass=%@", videoID, NSStringFromClass([cell class]), NSStringFromClass([thumbnailImageView class]));
         ((void (*)(id, SEL, id, BOOL))objc_msgSend)(thumbnailImageView, @selector(setImage:animated:), nil, NO);
     } else if ([thumbnailImageView respondsToSelector:@selector(setImage:)]) {
-        TRPLog(@"Removing old UIImage and assigning a newly created UIImage videoID=%@ cellClass=%@ imageViewClass=%@", videoID, NSStringFromClass([cell class]), NSStringFromClass([thumbnailImageView class]));
+        TALog(@"Removing old UIImage and assigning a newly created UIImage videoID=%@ cellClass=%@ imageViewClass=%@", videoID, NSStringFromClass([cell class]), NSStringFromClass([thumbnailImageView class]));
         ((void (*)(id, SEL, id))objc_msgSend)(thumbnailImageView, @selector(setImage:), nil);
     }
     if ([cell respondsToSelector:@selector(setThumbnail:animated:)]) {
@@ -189,98 +191,98 @@ static void TRPApplyImageToCell(id cell, NSString *videoID, UIImage *replacement
     } else if ([thumbnailImageView respondsToSelector:@selector(setImage:)]) {
         ((void (*)(id, SEL, id))objc_msgSend)(thumbnailImageView, @selector(setImage:), newImage);
     } else {
-        TRPLog(@"Matched video cell has no image setter videoID=%@ cellClass=%@ imageView=%@", videoID, NSStringFromClass([cell class]), thumbnailImageView ?: @"nil");
+        TALog(@"Matched video cell has no image setter videoID=%@ cellClass=%@ imageView=%@", videoID, NSStringFromClass([cell class]), thumbnailImageView ?: @"nil");
     }
 }
 
-static void TRPUnregisterVideoCell(id cell, NSString *videoID) {
+static void TAUnregisterVideoCell(id cell, NSString *videoID) {
     if (![videoID length]) return;
-    @synchronized (TRPVideoCells) {
-        NSMutableArray *cells = [TRPVideoCells objectForKey:videoID];
+    @synchronized (TAVideoCells) {
+        NSMutableArray *cells = [TAVideoCells objectForKey:videoID];
         for (NSInteger index = (NSInteger)[cells count] - 1; index >= 0; index--) {
             if ([[cells objectAtIndex:index] nonretainedObjectValue] == cell) [cells removeObjectAtIndex:index];
         }
-        if ([cells count] == 0) [TRPVideoCells removeObjectForKey:videoID];
+        if ([cells count] == 0) [TAVideoCells removeObjectForKey:videoID];
     }
 }
 
-static void TRPRegisterVideoCell(id cell, id entry) {
-    id oldEntry = objc_getAssociatedObject(cell, &TRPCellEntryKey);
-    NSString *oldVideoID = TRPVideoID(TRPVideoForEntry(oldEntry));
-    TRPUnregisterVideoCell(cell, oldVideoID);
-    objc_setAssociatedObject(cell, &TRPCellGeneratedImageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(cell, &TRPCellEntryKey, entry, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+static void TARegisterVideoCell(id cell, id entry) {
+    id oldEntry = objc_getAssociatedObject(cell, &TACellEntryKey);
+    NSString *oldVideoID = TAVideoID(TAVideoForEntry(oldEntry));
+    TAUnregisterVideoCell(cell, oldVideoID);
+    objc_setAssociatedObject(cell, &TACellGeneratedImageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(cell, &TACellEntryKey, entry, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
-    id video = TRPVideoForEntry(entry);
-    NSString *videoID = TRPVideoID(video);
+    id video = TAVideoForEntry(entry);
+    NSString *videoID = TAVideoID(video);
     if (![videoID length]) return;
-    @synchronized (TRPVideoCells) {
-        NSMutableArray *cells = [TRPVideoCells objectForKey:videoID];
+    @synchronized (TAVideoCells) {
+        NSMutableArray *cells = [TAVideoCells objectForKey:videoID];
         if (!cells) {
             cells = [NSMutableArray array];
-            [TRPVideoCells setObject:cells forKey:videoID];
+            [TAVideoCells setObject:cells forKey:videoID];
         }
         [cells addObject:[NSValue valueWithNonretainedObject:cell]];
     }
-    TRPLog(@"Registered video cell class=%@ videoID=%@", NSStringFromClass([cell class]), videoID);
+    TALog(@"Registered video cell class=%@ videoID=%@", NSStringFromClass([cell class]), videoID);
 }
 
-static void TRPApplyGeneratedImageToVideoCells(NSString *videoID, UIImage *image) {
+static void TAApplyGeneratedImageToVideoCells(NSString *videoID, UIImage *image) {
     if (![videoID length] || !image) return;
     NSArray *cellReferences = nil;
-    @synchronized (TRPVideoCells) { cellReferences = [[[TRPVideoCells objectForKey:videoID] copy] autorelease]; }
+    @synchronized (TAVideoCells) { cellReferences = [[[TAVideoCells objectForKey:videoID] copy] autorelease]; }
     dispatch_async(dispatch_get_main_queue(), ^{
         NSUInteger applied = 0;
         for (NSValue *reference in cellReferences) {
             id cell = [reference nonretainedObjectValue];
             if (cell && [(UIView *)cell window]) {
-                TRPApplyImageToCell(cell, videoID, image);
+                TAApplyImageToCell(cell, videoID, image);
                 applied++;
             }
         }
-        TRPLog(@"Applied generated thumbnail to %lu visible video cell(s) for videoID=%@", (unsigned long)applied, videoID);
+        TALog(@"Applied generated thumbnail to %lu visible video cell(s) for videoID=%@", (unsigned long)applied, videoID);
     });
 }
 
-static BOOL TRPThumbnailWorkPending(NSString *videoID) {
+static BOOL TAThumbnailWorkPending(NSString *videoID) {
     BOOL brandingPending = NO;
     NSDictionary *branding = nil;
-    @synchronized (TRPBrandingCache) {
-        brandingPending = [TRPBrandingPending containsObject:videoID];
-        branding = [TRPBrandingCache objectForKey:videoID];
+    @synchronized (TABrandingCache) {
+        brandingPending = [TABrandingPending containsObject:videoID];
+        branding = [TABrandingCache objectForKey:videoID];
     }
     return brandingPending || [[branding objectForKey:@"thumbnailPending"] boolValue];
 }
 
-static void TRPInvokeOriginalImageRequest(NSDictionary *pendingRequest) {
+static void TAInvokeOriginalImageRequest(NSDictionary *pendingRequest) {
     id service = [pendingRequest objectForKey:@"service"];
     id urlOrURLs = [pendingRequest objectForKey:@"urls"];
     id responseBlock = [pendingRequest objectForKey:@"response"];
     id errorBlock = [pendingRequest objectForKey:@"error"];
     NSString *videoID = [pendingRequest objectForKey:@"videoID"];
     BOOL multiple = [[pendingRequest objectForKey:@"multiple"] boolValue];
-    TRPImageResponseBlock wrappedResponse = ^(id image, BOOL fromCache) {
-        UIImage *replacement = [TRPGeneratedImages objectForKey:videoID];
-        TRPImageResponseBlock callback = responseBlock;
+    TAImageResponseBlock wrappedResponse = ^(id image, BOOL fromCache) {
+        UIImage *replacement = [TAGeneratedImages objectForKey:videoID];
+        TAImageResponseBlock callback = responseBlock;
         if (callback) callback(replacement ?: image, replacement ? NO : fromCache);
     };
 
     if (multiple) {
         CGSize targetSize = CGSizeZero;
         [[pendingRequest objectForKey:@"targetSize"] getValue:&targetSize];
-        if (TRPOriginalImageRequestWithURLs) {
-            ((TRPImageRequestURLsFunction)TRPOriginalImageRequestWithURLs)(service,
+        if (TAOriginalImageRequestWithURLs) {
+            ((TAImageRequestURLsFunction)TAOriginalImageRequestWithURLs)(service,
                 @selector(makeImageRequestWithURLs:targetSize:responseBlock:errorBlock:),
                 urlOrURLs, targetSize, wrappedResponse, errorBlock);
         }
-    } else if (TRPOriginalImageRequestWithURL) {
-        ((TRPImageRequestURLFunction)TRPOriginalImageRequestWithURL)(service,
+    } else if (TAOriginalImageRequestWithURL) {
+        ((TAImageRequestURLFunction)TAOriginalImageRequestWithURL)(service,
             @selector(makeImageRequestWithURL:responseBlock:errorBlock:),
             urlOrURLs, wrappedResponse, errorBlock);
     }
 }
 
-static void TRPQueueInterceptedImageRequest(id service, NSString *videoID, id urls, CGSize targetSize,
+static void TAQueueInterceptedImageRequest(id service, NSString *videoID, id urls, CGSize targetSize,
                                            id responseBlock, id errorBlock, BOOL multiple) {
     NSMutableDictionary *request = [NSMutableDictionary dictionary];
     [request setObject:service forKey:@"service"];
@@ -299,68 +301,68 @@ static void TRPQueueInterceptedImageRequest(id service, NSString *videoID, id ur
         [copiedBlock release];
     }
 
-    @synchronized (TRPPendingImageRequests) {
-        NSMutableArray *requests = [TRPPendingImageRequests objectForKey:videoID];
+    @synchronized (TAPendingImageRequests) {
+        NSMutableArray *requests = [TAPendingImageRequests objectForKey:videoID];
         if (!requests) {
             requests = [NSMutableArray array];
-            [TRPPendingImageRequests setObject:requests forKey:videoID];
+            [TAPendingImageRequests setObject:requests forKey:videoID];
         }
         [requests addObject:request];
     }
-    TRPLog(@"Held YouTube image request for DeArrow response videoID=%@", videoID);
+    TALog(@"Held YouTube image request for DeArrow response videoID=%@", videoID);
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.25 * NSEC_PER_SEC)), dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         BOOL stillPending = NO;
-        @synchronized (TRPPendingImageRequests) {
-            NSMutableArray *requests = [TRPPendingImageRequests objectForKey:videoID];
+        @synchronized (TAPendingImageRequests) {
+            NSMutableArray *requests = [TAPendingImageRequests objectForKey:videoID];
             NSUInteger index = requests ? [requests indexOfObjectIdenticalTo:request] : NSNotFound;
             if (requests && index != NSNotFound) {
                 [requests removeObjectAtIndex:index];
                 stillPending = YES;
-                if ([requests count] == 0) [TRPPendingImageRequests removeObjectForKey:videoID];
+                if ([requests count] == 0) [TAPendingImageRequests removeObjectForKey:videoID];
             }
         }
         if (!stillPending) return;
-        UIImage *generatedImage = [TRPGeneratedImages objectForKey:videoID];
+        UIImage *generatedImage = [TAGeneratedImages objectForKey:videoID];
         if (generatedImage) {
-            TRPImageResponseBlock callback = [request objectForKey:@"response"];
+            TAImageResponseBlock callback = [request objectForKey:@"response"];
             dispatch_async(dispatch_get_main_queue(), ^{ if (callback) callback(generatedImage, NO); });
-            TRPLog(@"Answered held image request from DeArrow cache videoID=%@", videoID);
+            TALog(@"Answered held image request from DeArrow cache videoID=%@", videoID);
         } else {
-            TRPLog(@"DeArrow image not ready before timeout; starting original image request videoID=%@", videoID);
-            TRPInvokeOriginalImageRequest(request);
+            TALog(@"DeArrow image not ready before timeout; starting original image request videoID=%@", videoID);
+            TAInvokeOriginalImageRequest(request);
         }
     });
 }
 
-static void TRPResolveInterceptedImageRequests(NSString *videoID, UIImage *image) {
+static void TAResolveInterceptedImageRequests(NSString *videoID, UIImage *image) {
     if (![videoID length] || !image) return;
-    [TRPGeneratedImages setObject:image forKey:videoID];
+    [TAGeneratedImages setObject:image forKey:videoID];
     NSArray *requests = nil;
-    @synchronized (TRPPendingImageRequests) {
-        requests = [[[TRPPendingImageRequests objectForKey:videoID] copy] autorelease];
-        [TRPPendingImageRequests removeObjectForKey:videoID];
+    @synchronized (TAPendingImageRequests) {
+        requests = [[[TAPendingImageRequests objectForKey:videoID] copy] autorelease];
+        [TAPendingImageRequests removeObjectForKey:videoID];
     }
     if ([requests count] == 0) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         for (NSDictionary *request in requests) {
-            TRPImageResponseBlock callback = [request objectForKey:@"response"];
+            TAImageResponseBlock callback = [request objectForKey:@"response"];
             if (callback) callback(image, NO);
         }
-        TRPLog(@"Answered %lu YouTube image request(s) directly with DeArrow image videoID=%@", (unsigned long)[requests count], videoID);
+        TALog(@"Answered %lu YouTube image request(s) directly with DeArrow image videoID=%@", (unsigned long)[requests count], videoID);
     });
 }
 
-static NSString *TRPVideoIDFromImageURLs(id urls) {
+static NSString *TAVideoIDFromImageURLs(id urls) {
     if (![urls isKindOfClass:[NSDictionary class]]) return nil;
     for (id value in [urls allValues]) {
-        NSString *videoID = TRPVideoIDFromThumbnailURL(value);
+        NSString *videoID = TAVideoIDFromThumbnailURL(value);
         if (videoID) return videoID;
     }
     return nil;
 }
 
-static NSDictionary *TRPFirstEligibleSubmission(NSArray *submissions) {
+static NSDictionary *TAFirstEligibleSubmission(NSArray *submissions) {
     for (id submission in submissions) {
         if (![submission isKindOfClass:[NSDictionary class]] || [[submission objectForKey:@"original"] boolValue]) continue;
         BOOL locked = [[submission objectForKey:@"locked"] boolValue];
@@ -371,7 +373,7 @@ static NSDictionary *TRPFirstEligibleSubmission(NSArray *submissions) {
     return nil;
 }
 
-static NSString *TRPHeaderValue(NSDictionary *headers, NSString *name) {
+static NSString *TAHeaderValue(NSDictionary *headers, NSString *name) {
     for (id key in headers) {
         if ([[[key description] lowercaseString] isEqualToString:[name lowercaseString]]) {
             return [[headers objectForKey:key] description];
@@ -380,7 +382,7 @@ static NSString *TRPHeaderValue(NSDictionary *headers, NSString *name) {
     return nil;
 }
 
-static NSURL *TRPPNGThumbnailProxyURL(NSURL *sourceURL) {
+static NSURL *TAPNGThumbnailProxyURL(NSURL *sourceURL) {
     if (!sourceURL) return nil;
     CFStringRef escapedSource = CFURLCreateStringByAddingPercentEscapes(
         kCFAllocatorDefault,
@@ -394,148 +396,148 @@ static NSURL *TRPPNGThumbnailProxyURL(NSURL *sourceURL) {
     return [NSURL URLWithString:proxyURL];
 }
 
-static void TRPFetchPNGThumbnailForVideoID(NSString *videoID, NSURL *pngURL) {
+static void TAFetchPNGThumbnailForVideoID(NSString *videoID, NSURL *pngURL) {
     if (!pngURL) {
-        TRPLog(@"PNG conversion request not started: missing proxy URL videoID=%@", videoID);
+        TALog(@"PNG conversion request not started: missing proxy URL videoID=%@", videoID);
         return;
     }
-    TRPLog(@"PNG conversion request start videoID=%@ url=%@", videoID, pngURL);
+    TALog(@"PNG conversion request start videoID=%@ url=%@", videoID, pngURL);
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:pngURL cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20.0];
-    [NSURLConnection sendAsynchronousRequest:request queue:TRPNetworkQueue completionHandler:^(NSURLResponse *response, NSData *data, NSError *error) {
+    [NSURLConnection sendAsynchronousRequest:request queue:TANetworkQueue completionHandler:^(NSURLResponse *response, NSData *data, NSError *error) {
         NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)response;
-        NSString *contentType = TRPHeaderValue([httpResponse allHeaderFields], @"Content-Type") ?: @"unknown";
-        TRPLog(@"PNG conversion response videoID=%@ status=%ld contentType=%@ bytes=%lu error=%@",
+        NSString *contentType = TAHeaderValue([httpResponse allHeaderFields], @"Content-Type") ?: @"unknown";
+        TALog(@"PNG conversion response videoID=%@ status=%ld contentType=%@ bytes=%lu error=%@",
                videoID, (long)[httpResponse statusCode], contentType, (unsigned long)[data length], error ?: @"none");
         if (error || [httpResponse statusCode] != 200 || [data length] == 0) {
-            TRPSetThumbnailPending(videoID, NO);
+            TASetThumbnailPending(videoID, NO);
             return;
         }
         UIImage *image = [UIImage imageWithData:data];
         if (!image) {
-            TRPLog(@"PNG decode failed videoID=%@ contentType=%@ bytes=%lu", videoID, contentType, (unsigned long)[data length]);
-            TRPSetThumbnailPending(videoID, NO);
+            TALog(@"PNG decode failed videoID=%@ contentType=%@ bytes=%lu", videoID, contentType, (unsigned long)[data length]);
+            TASetThumbnailPending(videoID, NO);
             return;
         }
-        TRPLog(@"PNG decoded videoID=%@ dimensions={%.0f, %.0f}; replacing the UIImage object in registered cells", videoID, image.size.width, image.size.height);
-        TRPSetThumbnailPending(videoID, NO);
-        TRPResolveInterceptedImageRequests(videoID, image);
-        TRPApplyGeneratedImageToVideoCells(videoID, image);
+        TALog(@"PNG decoded videoID=%@ dimensions={%.0f, %.0f}; replacing the UIImage object in registered cells", videoID, image.size.width, image.size.height);
+        TASetThumbnailPending(videoID, NO);
+        TAResolveInterceptedImageRequests(videoID, image);
+        TAApplyGeneratedImageToVideoCells(videoID, image);
     }];
 }
 
-static void TRPFetchThumbnailForVideoID(NSString *videoID, NSNumber *timestamp, NSUInteger attempt) {
+static void TAFetchThumbnailForVideoID(NSString *videoID, NSNumber *timestamp, NSUInteger attempt) {
     NSString *urlString = [NSString stringWithFormat:@"https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=%@&time=%@",
                            [videoID stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding], timestamp];
     NSURL *url = [NSURL URLWithString:urlString];
     if (!url) {
-        TRPLog(@"Frame request not started: invalid URL for videoID=%@ timestamp=%@", videoID, timestamp);
+        TALog(@"Frame request not started: invalid URL for videoID=%@ timestamp=%@", videoID, timestamp);
         return;
     }
-    TRPLog(@"Frame request start videoID=%@ timestamp=%@ attempt=%lu/%lu url=%@", videoID, timestamp, (unsigned long)(attempt + 1), (unsigned long)15, url);
+    TALog(@"Frame request start videoID=%@ timestamp=%@ attempt=%lu/%lu url=%@", videoID, timestamp, (unsigned long)(attempt + 1), (unsigned long)15, url);
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:12.0];
-    [NSURLConnection sendAsynchronousRequest:request queue:TRPNetworkQueue completionHandler:^(NSURLResponse *response, NSData *data, NSError *error) {
+    [NSURLConnection sendAsynchronousRequest:request queue:TANetworkQueue completionHandler:^(NSURLResponse *response, NSData *data, NSError *error) {
         NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)response;
-        TRPLog(@"Frame response videoID=%@ attempt=%lu status=%ld contentType=%@ bytes=%lu failureReason=%@ error=%@",
+        TALog(@"Frame response videoID=%@ attempt=%lu status=%ld contentType=%@ bytes=%lu failureReason=%@ error=%@",
                videoID, (unsigned long)(attempt + 1), (long)[httpResponse statusCode],
-               TRPHeaderValue([httpResponse allHeaderFields], @"Content-Type") ?: @"unknown",
-               (unsigned long)[data length], TRPHeaderValue([httpResponse allHeaderFields], @"X-Failure-Reason") ?: @"none", error ?: @"none");
+               TAHeaderValue([httpResponse allHeaderFields], @"Content-Type") ?: @"unknown",
+               (unsigned long)[data length], TAHeaderValue([httpResponse allHeaderFields], @"X-Failure-Reason") ?: @"none", error ?: @"none");
         if (!error && [httpResponse statusCode] == 200 && [data length] > 0) {
-            NSMutableDictionary *branding = [NSMutableDictionary dictionaryWithDictionary:TRPBrandingForVideoID(videoID) ?: [NSDictionary dictionary]];
-            NSString *returnedTimestamp = TRPHeaderValue([httpResponse allHeaderFields], @"X-Timestamp");
+            NSMutableDictionary *branding = [NSMutableDictionary dictionaryWithDictionary:TABrandingForVideoID(videoID) ?: [NSDictionary dictionary]];
+            NSString *returnedTimestamp = TAHeaderValue([httpResponse allHeaderFields], @"X-Timestamp");
             NSURL *imageURL = url;
             if ([returnedTimestamp length] > 0) {
                 NSString *verifiedURL = [NSString stringWithFormat:@"https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=%@&time=%@",
                                          [videoID stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding], returnedTimestamp];
                 imageURL = [NSURL URLWithString:verifiedURL] ?: url;
             }
-            NSURL *pngImageURL = TRPPNGThumbnailProxyURL(imageURL);
+            NSURL *pngImageURL = TAPNGThumbnailProxyURL(imageURL);
             if (pngImageURL) [branding setObject:pngImageURL forKey:@"thumbnailURL"];
-            TRPLog(@"Frame received videoID=%@ bytes=%lu returnedTimestamp=%@ sourceURL=%@ pngProxyURL=%@",
+            TALog(@"Frame received videoID=%@ bytes=%lu returnedTimestamp=%@ sourceURL=%@ pngProxyURL=%@",
                    videoID, (unsigned long)[data length], returnedTimestamp ?: timestamp, imageURL, pngImageURL ?: @"could not construct proxy URL");
-            @synchronized (TRPBrandingCache) {
-                [TRPBrandingCache setObject:branding forKey:videoID];
+            @synchronized (TABrandingCache) {
+                [TABrandingCache setObject:branding forKey:videoID];
             }
-            TRPLog(@"Loading converted DeArrow PNG for videoID=%@", videoID);
-            TRPFetchPNGThumbnailForVideoID(videoID, pngImageURL);
+            TALog(@"Loading converted DeArrow PNG for videoID=%@", videoID);
+            TAFetchPNGThumbnailForVideoID(videoID, pngImageURL);
         } else {
-            NSString *reason = TRPHeaderValue([httpResponse allHeaderFields], @"X-Failure-Reason");
+            NSString *reason = TAHeaderValue([httpResponse allHeaderFields], @"X-Failure-Reason");
             BOOL queueFull = [reason rangeOfString:@"queue being too big" options:NSCaseInsensitiveSearch].location != NSNotFound;
             BOOL stillGenerating = [reason isEqualToString:@"Thumbnail not generated yet"];
             BOOL retryableResponse = [httpResponse statusCode] == 204 && (queueFull || stillGenerating);
             BOOL retryableError = error && attempt < 2;
             if (attempt < 14 && (retryableResponse || retryableError)) {
                 NSTimeInterval delay = queueFull ? 10.0 : (error ? 4.0 : 2.0);
-                TRPLog(@"Frame not ready videoID=%@ reason=%@; retrying in %.0f seconds (attempt %lu/15)",
+                TALog(@"Frame not ready videoID=%@ reason=%@; retrying in %.0f seconds (attempt %lu/15)",
                        videoID, reason ?: (error ? [error localizedDescription] : @"unknown"), delay, (unsigned long)(attempt + 1));
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-                    TRPFetchThumbnailForVideoID(videoID, timestamp, attempt + 1);
+                    TAFetchThumbnailForVideoID(videoID, timestamp, attempt + 1);
                 });
             } else {
-                TRPSetThumbnailPending(videoID, NO);
-                TRPLog(@"Frame request stopped videoID=%@ attempt=%lu reason=%@ error=%@",
+                TASetThumbnailPending(videoID, NO);
+                TALog(@"Frame request stopped videoID=%@ attempt=%lu reason=%@ error=%@",
                        videoID, (unsigned long)(attempt + 1), reason ?: @"none", error ?: @"none");
             }
         }
     }];
 }
 
-static void TRPScheduleBrandingLookup(id video) {
-    BOOL replaceTitles = TRPDeArrowTitlesEnabled();
-    BOOL replaceThumbnails = TRPDeArrowThumbnailsEnabled();
+static void TAScheduleBrandingLookup(id video) {
+    BOOL replaceTitles = TADeArrowTitlesEnabled();
+    BOOL replaceThumbnails = TADeArrowThumbnailsEnabled();
     if (!replaceTitles && !replaceThumbnails) return;
 
-    NSString *videoID = TRPVideoID(video);
+    NSString *videoID = TAVideoID(video);
     if ([videoID length] == 0) return;
     unsigned int videoDurationSeconds = 0;
     if ([video respondsToSelector:@selector(duration)]) {
         videoDurationSeconds = ((unsigned int (*)(id, SEL))[video methodForSelector:@selector(duration)])(video, @selector(duration));
     }
-    @synchronized (TRPBrandingCache) {
-        NSDictionary *cached = [TRPBrandingCache objectForKey:videoID];
+    @synchronized (TABrandingCache) {
+        NSDictionary *cached = [TABrandingCache objectForKey:videoID];
         BOOL titlesDone = !replaceTitles || [[cached objectForKey:@"titlesChecked"] boolValue];
         BOOL thumbnailsDone = !replaceThumbnails || [[cached objectForKey:@"thumbnailsChecked"] boolValue];
-        if ((titlesDone && thumbnailsDone) || [TRPBrandingPending containsObject:videoID]) return;
-        [TRPBrandingPending addObject:videoID];
+        if ((titlesDone && thumbnailsDone) || [TABrandingPending containsObject:videoID]) return;
+        [TABrandingPending addObject:videoID];
     }
 
     NSString *encodedID = [videoID stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://sponsor.ajay.app/api/branding?videoID=%@", encodedID]];
     if (!url) {
-        @synchronized (TRPBrandingCache) { [TRPBrandingPending removeObject:videoID]; }
+        @synchronized (TABrandingCache) { [TABrandingPending removeObject:videoID]; }
         return;
     }
-    TRPLog(@"Branding request start videoID=%@ url=%@ titles=%@ thumbnails=%@", videoID, url, replaceTitles ? @"on" : @"off", replaceThumbnails ? @"on" : @"off");
+    TALog(@"Branding request start videoID=%@ url=%@ titles=%@ thumbnails=%@", videoID, url, replaceTitles ? @"on" : @"off", replaceThumbnails ? @"on" : @"off");
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:12.0];
-    [NSURLConnection sendAsynchronousRequest:request queue:TRPNetworkQueue completionHandler:^(NSURLResponse *response, NSData *data, NSError *error) {
+    [NSURLConnection sendAsynchronousRequest:request queue:TANetworkQueue completionHandler:^(NSURLResponse *response, NSData *data, NSError *error) {
         @autoreleasepool {
             NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)response;
-            TRPLog(@"Branding response videoID=%@ status=%ld bytes=%lu error=%@", videoID, (long)[httpResponse statusCode], (unsigned long)[data length], error ?: @"none");
+            TALog(@"Branding response videoID=%@ status=%ld bytes=%lu error=%@", videoID, (long)[httpResponse statusCode], (unsigned long)[data length], error ?: @"none");
             NSDictionary *json = nil;
             if (!error && [data length] > 0) {
                 NSError *jsonError = nil;
                 id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:&jsonError];
                 if ([parsed isKindOfClass:[NSDictionary class]]) json = parsed;
-                else TRPLog(@"Branding JSON parse failed videoID=%@ status=%ld error=%@", videoID, (long)[httpResponse statusCode], jsonError ?: @"response was not a dictionary");
+                else TALog(@"Branding JSON parse failed videoID=%@ status=%ld error=%@", videoID, (long)[httpResponse statusCode], jsonError ?: @"response was not a dictionary");
             }
 
-            NSMutableDictionary *branding = [NSMutableDictionary dictionaryWithDictionary:TRPBrandingForVideoID(videoID) ?: [NSDictionary dictionary]];
+            NSMutableDictionary *branding = [NSMutableDictionary dictionaryWithDictionary:TABrandingForVideoID(videoID) ?: [NSDictionary dictionary]];
             if (replaceTitles) {
                 [branding setObject:@YES forKey:@"titlesChecked"];
-                NSDictionary *submission = TRPFirstEligibleSubmission([json objectForKey:@"titles"]);
+                NSDictionary *submission = TAFirstEligibleSubmission([json objectForKey:@"titles"]);
                 NSString *title = [submission objectForKey:@"title"];
                 if ([title isKindOfClass:[NSString class]] && [title length] > 0) {
-                    [branding setObject:TRPFormatTitle(title) forKey:@"title"];
+                    [branding setObject:TAFormatTitle(title) forKey:@"title"];
                 }
             }
 
-            NSDictionary *thumbnail = replaceThumbnails ? TRPFirstEligibleSubmission([json objectForKey:@"thumbnails"]) : nil;
+            NSDictionary *thumbnail = replaceThumbnails ? TAFirstEligibleSubmission([json objectForKey:@"thumbnails"]) : nil;
             if (replaceThumbnails) [branding setObject:@YES forKey:@"thumbnailsChecked"];
             id submittedTimestamp = [thumbnail objectForKey:@"timestamp"];
             NSNumber *timestamp = [submittedTimestamp isKindOfClass:[NSNumber class]] ? submittedTimestamp : nil;
             if (replaceThumbnails) {
                 if (timestamp) {
                     [branding setObject:@YES forKey:@"thumbnailPending"];
-                    TRPLog(@"Selected DeArrow thumbnail videoID=%@ timestamp=%@ votes=%@ locked=%@ UUID=%@",
+                    TALog(@"Selected DeArrow thumbnail videoID=%@ timestamp=%@ votes=%@ locked=%@ UUID=%@",
                            videoID, timestamp, [thumbnail objectForKey:@"votes"] ?: @"unknown",
                            [thumbnail objectForKey:@"locked"] ?: @"unknown", [thumbnail objectForKey:@"UUID"] ?: @"unknown");
                 } else {
@@ -547,44 +549,44 @@ static void TRPScheduleBrandingLookup(id video) {
                     if ([randomTime isKindOfClass:[NSNumber class]] && duration > 0) {
                         timestamp = [NSNumber numberWithDouble:duration * [randomTime doubleValue]];
                         [branding setObject:@YES forKey:@"thumbnailPending"];
-                        TRPLog(@"Using DeArrow random-frame fallback videoID=%@ randomTime=%@ duration=%.3f timestamp=%@ source=%@",
+                        TALog(@"Using DeArrow random-frame fallback videoID=%@ randomTime=%@ duration=%.3f timestamp=%@ source=%@",
                                videoID, randomTime, duration, timestamp,
                                hasAPIDuration && [apiVideoDuration doubleValue] > 0 ? @"branding API" : @"YTVideo.duration");
                     } else {
                         [branding removeObjectForKey:@"thumbnailPending"];
-                        TRPLog(@"No eligible submission or usable random-frame metadata videoID=%@ submissions=%lu randomTime=%@ apiDuration=%@ videoDuration=%u",
+                        TALog(@"No eligible submission or usable random-frame metadata videoID=%@ submissions=%lu randomTime=%@ apiDuration=%@ videoDuration=%u",
                                videoID, (unsigned long)[[json objectForKey:@"thumbnails"] count],
                                randomTime ?: @"missing", apiVideoDuration ?: @"missing", videoDurationSeconds);
                     }
                 }
                 if (!timestamp) [branding removeObjectForKey:@"thumbnailPending"];
             }
-            @synchronized (TRPBrandingCache) {
-                [TRPBrandingPending removeObject:videoID];
-                [TRPBrandingCache setObject:branding forKey:videoID];
+            @synchronized (TABrandingCache) {
+                [TABrandingPending removeObject:videoID];
+                [TABrandingCache setObject:branding forKey:videoID];
             }
-            if (timestamp) TRPFetchThumbnailForVideoID(videoID, timestamp, 0);
+            if (timestamp) TAFetchThumbnailForVideoID(videoID, timestamp, 0);
         }
     }];
 }
 
-static NSArray *TRPFilteredEntries(NSArray *entries) {
+static NSArray *TAFilteredEntries(NSArray *entries) {
     if (![entries isKindOfClass:[NSArray class]] || [entries count] == 0) return entries;
 
-    NSDictionary *preferences = TRPPreferences();
+    NSDictionary *preferences = TAPreferences();
     long long minimumLength = [[preferences objectForKey:@"MinimumVideoLengthSeconds"] longLongValue];
     long long maximumLength = [[preferences objectForKey:@"MaximumVideoLengthSeconds"] longLongValue];
     if (minimumLength < 0) minimumLength = 0;
     if (maximumLength < 0) maximumLength = 0;
     if (minimumLength == 0 && maximumLength == 0) return entries;
 
-    if ([[[[NSThread currentThread] threadDictionary] objectForKey:TRPSkipPageFilterKey] boolValue]) return entries;
+    if ([[[[NSThread currentThread] threadDictionary] objectForKey:TASkipPageFilterKey] boolValue]) return entries;
 
     NSMutableArray *filtered = [NSMutableArray arrayWithCapacity:[entries count]];
     NSUInteger videoCount = 0;
     NSUInteger keptVideoCount = 0;
     for (id entry in entries) {
-        id video = TRPVideoForEntry(entry);
+        id video = TAVideoForEntry(entry);
         if (![video respondsToSelector:@selector(duration)]) {
             [filtered addObject:entry];
             continue;
@@ -601,7 +603,7 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
     return [NSArray arrayWithArray:filtered];
 }
 
-%group TubeReplacerPlusYouTube13
+%group TubeAugmentYouTube13
 
 %hook YTPageParser
 
@@ -615,15 +617,15 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
     BOOL isHistory = [browseID isKindOfClass:[NSString class]] && [browseID isEqualToString:@"FEhistory"];
 
     NSMutableDictionary *threadDictionary = [[NSThread currentThread] threadDictionary];
-    id previousSkipValue = [threadDictionary objectForKey:TRPSkipPageFilterKey];
+    id previousSkipValue = [threadDictionary objectForKey:TASkipPageFilterKey];
     BOOL shouldSkipFilter = isPlaylist || isHistory;
-    if (shouldSkipFilter) [threadDictionary setObject:@YES forKey:TRPSkipPageFilterKey];
+    if (shouldSkipFilter) [threadDictionary setObject:@YES forKey:TASkipPageFilterKey];
     id page = nil;
     @try { page = %orig(body, error); }
     @finally {
         if (shouldSkipFilter) {
-            if (previousSkipValue) [threadDictionary setObject:previousSkipValue forKey:TRPSkipPageFilterKey];
-            else [threadDictionary removeObjectForKey:TRPSkipPageFilterKey];
+            if (previousSkipValue) [threadDictionary setObject:previousSkipValue forKey:TASkipPageFilterKey];
+            else [threadDictionary removeObjectForKey:TASkipPageFilterKey];
         }
     }
     return page;
@@ -634,7 +636,7 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
 %hook YTPage
 
 -(id)initWithEntries:(id)entries totalResults:(int)totalResults entriesPerPage:(int)entriesPerPage startIndex:(int)startIndex nextURL:(id)nextURL previousURL:(id)previousURL {
-    NSArray *filteredEntries = TRPFilteredEntries(entries);
+    NSArray *filteredEntries = TAFilteredEntries(entries);
     if (filteredEntries == entries) return %orig(entries, totalResults, entriesPerPage, startIndex, nextURL, previousURL);
     return %orig(filteredEntries, totalResults, (int)[filteredEntries count], startIndex, nextURL, previousURL);
 }
@@ -644,22 +646,38 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
 %hook YTVideo
 
 -(id)title {
-    NSString *videoID = TRPVideoID(self);
+    NSString *videoID = TAVideoID(self);
     NSString *originalTitle = %orig;
-    if (TRPDeArrowTitlesEnabled()) {
-        NSString *replacement = [videoID length] > 0 ? [TRPBrandingForVideoID(videoID) objectForKey:@"title"] : nil;
+    if (TADeArrowTitlesEnabled()) {
+        NSString *replacement = [videoID length] > 0 ? [TABrandingForVideoID(videoID) objectForKey:@"title"] : nil;
         if ([replacement length] > 0) return replacement;
-        if ([videoID length] > 0) TRPScheduleBrandingLookup(self);
-        return TRPFormatTitle(originalTitle);
+        if ([videoID length] > 0) TAScheduleBrandingLookup(self);
+        return TAFormatTitle(originalTitle);
     }
     return originalTitle;
 }
 
 -(id)thumbnailURLs {
     NSDictionary *originalURLs = %orig;
-    NSString *videoID = TRPVideoID(self);
-    if (TRPDeArrowThumbnailsEnabled() && [videoID length] > 0) TRPScheduleBrandingLookup(self);
+    NSString *videoID = TAVideoID(self);
+    if (TADeArrowThumbnailsEnabled() && [videoID length] > 0) TAScheduleBrandingLookup(self);
     return originalURLs;
+}
+
+%end
+
+%hook YTFeedController
+
+-(void)setThumbnail:(id)image forEntry:(id)entry {
+    id video = TAVideoForEntry(entry);
+    NSString *videoID = TAVideoID(video);
+    UIImage *replacement = (TADeArrowThumbnailsEnabled() && [videoID length] > 0) ? [TAGeneratedImages objectForKey:videoID] : nil;
+    if (replacement) {
+        TALog(@"YTFeedController supplied the cached DeArrow image for videoID=%@", videoID);
+        %orig(replacement, entry);
+        return;
+    }
+    %orig(image, entry);
 }
 
 %end
@@ -667,46 +685,46 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
 %hook YTImageService
 
 -(void)makeImageRequestWithURLs:(id)urls targetSize:(CGSize)targetSize responseBlock:(id)responseBlock errorBlock:(id)errorBlock {
-    NSString *videoID = TRPVideoIDFromImageURLs(urls);
-    if (!TRPDeArrowThumbnailsEnabled() || ![videoID length]) {
+    NSString *videoID = TAVideoIDFromImageURLs(urls);
+    if (!TADeArrowThumbnailsEnabled() || ![videoID length]) {
         %orig(urls, targetSize, responseBlock, errorBlock);
         return;
     }
-    UIImage *generatedImage = [TRPGeneratedImages objectForKey:videoID];
+    UIImage *generatedImage = [TAGeneratedImages objectForKey:videoID];
     if (generatedImage) {
-        TRPLog(@"Intercepted YouTube image request and answered from DeArrow image cache videoID=%@", videoID);
+        TALog(@"Intercepted YouTube image request and answered from DeArrow image cache videoID=%@", videoID);
         id copiedBlock = [responseBlock copy];
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (copiedBlock) ((TRPImageResponseBlock)copiedBlock)(generatedImage, NO);
+            if (copiedBlock) ((TAImageResponseBlock)copiedBlock)(generatedImage, NO);
             [copiedBlock release];
         });
         return;
     }
-    if (TRPThumbnailWorkPending(videoID)) {
-        TRPQueueInterceptedImageRequest(self, videoID, urls, targetSize, responseBlock, errorBlock, YES);
+    if (TAThumbnailWorkPending(videoID)) {
+        TAQueueInterceptedImageRequest(self, videoID, urls, targetSize, responseBlock, errorBlock, YES);
         return;
     }
     %orig(urls, targetSize, responseBlock, errorBlock);
 }
 
 -(void)makeImageRequestWithURL:(id)url responseBlock:(id)responseBlock errorBlock:(id)errorBlock {
-    NSString *videoID = TRPVideoIDFromThumbnailURL(url);
-    if (!TRPDeArrowThumbnailsEnabled() || ![videoID length]) {
+    NSString *videoID = TAVideoIDFromThumbnailURL(url);
+    if (!TADeArrowThumbnailsEnabled() || ![videoID length]) {
         %orig(url, responseBlock, errorBlock);
         return;
     }
-    UIImage *generatedImage = [TRPGeneratedImages objectForKey:videoID];
+    UIImage *generatedImage = [TAGeneratedImages objectForKey:videoID];
     if (generatedImage) {
-        TRPLog(@"Intercepted YouTube image request and answered from DeArrow image cache videoID=%@", videoID);
+        TALog(@"Intercepted YouTube image request and answered from DeArrow image cache videoID=%@", videoID);
         id copiedBlock = [responseBlock copy];
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (copiedBlock) ((TRPImageResponseBlock)copiedBlock)(generatedImage, NO);
+            if (copiedBlock) ((TAImageResponseBlock)copiedBlock)(generatedImage, NO);
             [copiedBlock release];
         });
         return;
     }
-    if (TRPThumbnailWorkPending(videoID)) {
-        TRPQueueInterceptedImageRequest(self, videoID, url, CGSizeZero, responseBlock, errorBlock, NO);
+    if (TAThumbnailWorkPending(videoID)) {
+        TAQueueInterceptedImageRequest(self, videoID, url, CGSizeZero, responseBlock, errorBlock, NO);
         return;
     }
     %orig(url, responseBlock, errorBlock);
@@ -718,13 +736,13 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
 
 -(void)setEntry:(id)entry {
     %orig(entry);
-    TRPRegisterVideoCell(self, entry);
-    TRPScheduleBrandingLookup(TRPVideoForEntry(entry));
+    TARegisterVideoCell(self, entry);
+    TAScheduleBrandingLookup(TAVideoForEntry(entry));
 }
 
 -(void)dealloc {
-    id entry = objc_getAssociatedObject(self, &TRPCellEntryKey);
-    TRPUnregisterVideoCell(self, TRPVideoID(TRPVideoForEntry(entry)));
+    id entry = objc_getAssociatedObject(self, &TACellEntryKey);
+    TAUnregisterVideoCell(self, TAVideoID(TAVideoForEntry(entry)));
     %orig;
 }
 
@@ -733,9 +751,9 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
 %hook YTVideoCell_iPhone
 
 -(void)setThumbnail:(id)image animated:(BOOL)animated {
-    UIImage *replacement = objc_getAssociatedObject(self, &TRPCellGeneratedImageKey);
+    UIImage *replacement = objc_getAssociatedObject(self, &TACellGeneratedImageKey);
     if (replacement && image != replacement) {
-        TRPLog(@"Kept generated thumbnail when YouTube completed a later image load videoID=%@", TRPVideoID(TRPVideoForEntry(objc_getAssociatedObject(self, &TRPCellEntryKey))) ?: @"unknown");
+        TALog(@"Kept generated thumbnail when YouTube completed a later image load videoID=%@", TAVideoID(TAVideoForEntry(objc_getAssociatedObject(self, &TACellEntryKey))) ?: @"unknown");
         %orig(replacement, animated);
         return;
     }
@@ -744,13 +762,13 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
 
 -(void)setEntry:(id)entry {
     %orig(entry);
-    TRPRegisterVideoCell(self, entry);
-    TRPScheduleBrandingLookup(TRPVideoForEntry(entry));
+    TARegisterVideoCell(self, entry);
+    TAScheduleBrandingLookup(TAVideoForEntry(entry));
 }
 
 -(void)dealloc {
-    id entry = objc_getAssociatedObject(self, &TRPCellEntryKey);
-    TRPUnregisterVideoCell(self, TRPVideoID(TRPVideoForEntry(entry)));
+    id entry = objc_getAssociatedObject(self, &TACellEntryKey);
+    TAUnregisterVideoCell(self, TAVideoID(TAVideoForEntry(entry)));
     %orig;
 }
 
@@ -759,9 +777,9 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
 %hook YTBaseVideoCell_iPad
 
 -(void)setThumbnail:(id)image animated:(BOOL)animated {
-    UIImage *replacement = objc_getAssociatedObject(self, &TRPCellGeneratedImageKey);
+    UIImage *replacement = objc_getAssociatedObject(self, &TACellGeneratedImageKey);
     if (replacement && image != replacement) {
-        TRPLog(@"Kept generated thumbnail when YouTube completed a later image load videoID=%@", TRPVideoID(TRPVideoForEntry(objc_getAssociatedObject(self, &TRPCellEntryKey))) ?: @"unknown");
+        TALog(@"Kept generated thumbnail when YouTube completed a later image load videoID=%@", TAVideoID(TAVideoForEntry(objc_getAssociatedObject(self, &TACellEntryKey))) ?: @"unknown");
         %orig(replacement, animated);
         return;
     }
@@ -770,13 +788,13 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
 
 -(void)setEntry:(id)entry {
     %orig(entry);
-    TRPRegisterVideoCell(self, entry);
-    TRPScheduleBrandingLookup(TRPVideoForEntry(entry));
+    TARegisterVideoCell(self, entry);
+    TAScheduleBrandingLookup(TAVideoForEntry(entry));
 }
 
 -(void)dealloc {
-    id entry = objc_getAssociatedObject(self, &TRPCellEntryKey);
-    TRPUnregisterVideoCell(self, TRPVideoID(TRPVideoForEntry(entry)));
+    id entry = objc_getAssociatedObject(self, &TACellEntryKey);
+    TAUnregisterVideoCell(self, TAVideoID(TAVideoForEntry(entry)));
     %orig;
 }
 
@@ -786,13 +804,13 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
 
 -(void)setEntry:(id)entry {
     %orig(entry);
-    TRPRegisterVideoCell(self, entry);
-    TRPScheduleBrandingLookup(TRPVideoForEntry(entry));
+    TARegisterVideoCell(self, entry);
+    TAScheduleBrandingLookup(TAVideoForEntry(entry));
 }
 
 -(void)dealloc {
-    id entry = objc_getAssociatedObject(self, &TRPCellEntryKey);
-    TRPUnregisterVideoCell(self, TRPVideoID(TRPVideoForEntry(entry)));
+    id entry = objc_getAssociatedObject(self, &TACellEntryKey);
+    TAUnregisterVideoCell(self, TAVideoID(TAVideoForEntry(entry)));
     %orig;
 }
 
@@ -808,22 +826,22 @@ static NSArray *TRPFilteredEntries(NSArray *entries) {
         Class imageServiceClass = objc_getClass("YTImageService");
         Method singleImageMethod = imageServiceClass ? class_getInstanceMethod(imageServiceClass, @selector(makeImageRequestWithURL:responseBlock:errorBlock:)) : NULL;
         Method multipleImageMethod = imageServiceClass ? class_getInstanceMethod(imageServiceClass, @selector(makeImageRequestWithURLs:targetSize:responseBlock:errorBlock:)) : NULL;
-        TRPOriginalImageRequestWithURL = singleImageMethod ? method_getImplementation(singleImageMethod) : NULL;
-        TRPOriginalImageRequestWithURLs = multipleImageMethod ? method_getImplementation(multipleImageMethod) : NULL;
-        TRPBrandingCache = [[NSMutableDictionary alloc] init];
-        TRPBrandingPending = [[NSMutableSet alloc] init];
-        TRPVideoCells = [[NSMutableDictionary alloc] init];
-        TRPGeneratedImages = [[NSCache alloc] init];
-        [TRPGeneratedImages setCountLimit:48];
-        TRPPendingImageRequests = [[NSMutableDictionary alloc] init];
-        TRPNetworkQueue = [[NSOperationQueue alloc] init];
-        TRPLogQueue = dispatch_queue_create("dev.cloveroffour.tubereplacerplus.dearrowlog", DISPATCH_QUEUE_SERIAL);
+        TAOriginalImageRequestWithURL = singleImageMethod ? method_getImplementation(singleImageMethod) : NULL;
+        TAOriginalImageRequestWithURLs = multipleImageMethod ? method_getImplementation(multipleImageMethod) : NULL;
+        TABrandingCache = [[NSMutableDictionary alloc] init];
+        TABrandingPending = [[NSMutableSet alloc] init];
+        TAVideoCells = [[NSMutableDictionary alloc] init];
+        TAGeneratedImages = [[NSCache alloc] init];
+        [TAGeneratedImages setCountLimit:48];
+        TAPendingImageRequests = [[NSMutableDictionary alloc] init];
+        TANetworkQueue = [[NSOperationQueue alloc] init];
+        TALogQueue = dispatch_queue_create("dev.cloveroffour.tubeaugment.dearrowlog", DISPATCH_QUEUE_SERIAL);
         NSArray *documentDirectories = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
         NSString *documentDirectory = [documentDirectories count] > 0 ? [documentDirectories objectAtIndex:0] : NSHomeDirectory();
-        TRPDeArrowLogPath = [[documentDirectory stringByAppendingPathComponent:@"TubeReplacerPlus-DeArrow.log"] copy];
-        [TRPNetworkQueue setMaxConcurrentOperationCount:4];
-        TRPLog(@"DeArrow logging initialized; log file=%@", TRPDeArrowLogPath);
-        %init(TubeReplacerPlusYouTube13);
+        TADeArrowLogPath = [[documentDirectory stringByAppendingPathComponent:@"TubeAugment-DeArrow.log"] copy];
+        [TANetworkQueue setMaxConcurrentOperationCount:4];
+        TALog(@"DeArrow logging initialized; log file=%@", TADeArrowLogPath);
+        %init(TubeAugmentYouTube13);
     }
     [pool drain];
 }

@@ -5,17 +5,17 @@
 	<key>entry</key>
 	<dict>
 		<key>bundle</key>
-		<string>TubeReplacerPlusPrefs</string>
+		<string>TubeAugmentPrefs</string>
 		<key>cell</key>
 		<string>PSLinkCell</string>
 		<key>detail</key>
-		<string>TubeReplacerPlusPrefsListController</string>
+		<string>TubeAugmentPrefsListController</string>
 		<key>icon</key>
 		<string>icon.png</string>
 		<key>isController</key>
 		<true/>
 		<key>label</key>
-		<string>TubeReplacer+</string>
+		<string>TubeAugment</string>
 	</dict>
 </dict>
 </plist>

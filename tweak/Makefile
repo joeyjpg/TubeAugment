@@ -4,9 +4,9 @@ INSTALL_TARGET_PROCESSES = YouTube
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = TubeReplacerPlusAddon
-TubeReplacerPlusAddon_FILES = Tweak.x
-TubeReplacerPlusAddon_CFLAGS = -Wno-deprecated-declarations
-TubeReplacerPlusAddon_FRAMEWORKS = Foundation UIKit
+TWEAK_NAME = TubeAugment
+TubeAugment_FILES = Tweak.x
+TubeAugment_CFLAGS = -Wno-deprecated-declarations
+TubeAugment_FRAMEWORKS = Foundation UIKit
 
 include $(THEOS_MAKE_PATH)/tweak.mk

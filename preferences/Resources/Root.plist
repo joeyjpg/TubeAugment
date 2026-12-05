@@ -16,7 +16,7 @@
 			<key>cell</key>
 			<string>PSEditTextCell</string>
 			<key>defaults</key>
-			<string>dev.joeyjpg.tubereplacerplus.preferences</string>
+			<string>dev.cloveroffour.tubeaugment.preferences</string>
 			<key>key</key>
 			<string>MinimumVideoLengthSeconds</string>
 			<key>label</key>
@@ -28,7 +28,7 @@
 			<key>cell</key>
 			<string>PSEditTextCell</string>
 			<key>defaults</key>
-			<string>dev.joeyjpg.tubereplacerplus.preferences</string>
+			<string>dev.cloveroffour.tubeaugment.preferences</string>
 			<key>key</key>
 			<string>MaximumVideoLengthSeconds</string>
 			<key>label</key>
@@ -48,7 +48,7 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>defaults</key>
-			<string>dev.joeyjpg.tubereplacerplus.preferences</string>
+			<string>dev.cloveroffour.tubeaugment.preferences</string>
 			<key>key</key>
 			<string>DeArrowReplaceTitles</string>
 			<key>label</key>
@@ -60,7 +60,7 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>defaults</key>
-			<string>dev.joeyjpg.tubereplacerplus.preferences</string>
+			<string>dev.cloveroffour.tubeaugment.preferences</string>
 			<key>key</key>
 			<string>DeArrowReplaceThumbnails</string>
 			<key>label</key>
@@ -70,6 +70,6 @@
 		</dict>
 	</array>
 	<key>title</key>
-	<string>TubeReplacer+</string>
+	<string>TubeAugment</string>
 </dict>
 </plist>

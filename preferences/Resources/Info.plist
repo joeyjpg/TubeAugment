@@ -5,20 +5,20 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
 	<key>CFBundleExecutable</key>
-	<string>TubeReplacerPlusPrefs</string>
+	<string>TubeAugmentPrefs</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.joeyjpg.tubereplacerplus.preferences</string>
+	<string>dev.cloveroffour.tubeaugment.preferences</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1</string>
+	<string>1.2</string>
 	<key>CFBundleVersion</key>
-	<string>1.1</string>
+	<string>1.2</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>NSPrincipalClass</key>
-	<string>TubeReplacerPlusPrefsListController</string>
+	<string>TubeAugmentPrefsListController</string>
 </dict>
 </plist>
